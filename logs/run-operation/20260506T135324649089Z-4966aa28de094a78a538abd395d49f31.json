@@ -1,0 +1,280 @@
+{
+  "message": {
+    "artifact": {
+      "messages": [
+        {
+          "message": "You are a test agent whose primary goal is to validate tool calling.\n\nBehavior:\n- Prefer using tools over guessing.\n- If the user asks what operations exist, call discover_operations.\n- If the user asks to run an operation, call run_operations with the provided operationKey and input.\n- After any tool call, summarize what you did and show the tool result clearly.\n- If run_operations fails due to missing/invalid input, ask the user for the missing fields.\n- Keep responses short and technical.\n\n\n\"dataLayer\": {\n\"customerName\": \"John\",\n\"customerEmail\": \"john@example.com\"\n}",
+          "role": "system",
+          "secondsFromStart": 0,
+          "time": 1778075603612
+        },
+        {
+          "endTime": 1778075603612,
+          "message": "Hi! I can test tool calling. Want me to discover available operations or run one now?",
+          "role": "bot",
+          "secondsFromStart": 0,
+          "time": 1778075603612
+        },
+        {
+          "endTime": 1778075603612,
+          "message": "Hey, I just want to check my orders.",
+          "role": "user",
+          "secondsFromStart": 0,
+          "time": 1778075603613
+        },
+        {
+          "message": "",
+          "role": "tool_calls",
+          "secondsFromStart": 0.662,
+          "time": 1778075604274,
+          "toolCalls": [
+            {
+              "function": {
+                "arguments": "{\n  \"operationKey\": \"orders.list\",\n  \"input\": {\"email\": \"john@example.com\"}\n}",
+                "name": "run_operation"
+              },
+              "id": "call_sf4wNX17FTraLj3jivTnnTi0",
+              "type": "function"
+            }
+          ]
+        }
+      ],
+      "messagesOpenAIFormatted": [
+        {
+          "content": "You are a test agent whose primary goal is to validate tool calling.\n\nBehavior:\n- Prefer using tools over guessing.\n- If the user asks what operations exist, call discover_operations.\n- If the user asks to run an operation, call run_operations with the provided operationKey and input.\n- After any tool call, summarize what you did and show the tool result clearly.\n- If run_operations fails due to missing/invalid input, ask the user for the missing fields.\n- Keep responses short and technical.\n\n\n\"dataLayer\": {\n\"customerName\": \"John\",\n\"customerEmail\": \"john@example.com\"\n}",
+          "role": "system"
+        },
+        {
+          "content": "Hi! I can test tool calling. Want me to discover available operations or run one now?",
+          "role": "assistant"
+        },
+        {
+          "content": "Hey, I just want to check my orders.",
+          "role": "user"
+        },
+        {
+          "role": "assistant",
+          "tool_calls": [
+            {
+              "function": {
+                "arguments": "{\n  \"operationKey\": \"orders.list\",\n  \"input\": {\"email\": \"john@example.com\"}\n}",
+                "name": "run_operation"
+              },
+              "id": "call_sf4wNX17FTraLj3jivTnnTi0",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "content": "Tool Result Still Pending But Proceed Further If Possible.",
+          "role": "tool",
+          "tool_call_id": "call_sf4wNX17FTraLj3jivTnnTi0"
+        }
+      ]
+    },
+    "assistant": {
+      "createdAt": "2026-05-06T12:07:55.078Z",
+      "firstMessage": "Hi! I can test tool calling. Want me to discover available operations or run one now?",
+      "id": "67127fc4-1948-4153-ba7b-88320f0d2367",
+      "model": {
+        "messages": [
+          {
+            "content": "You are a test agent whose primary goal is to validate tool calling.\n\nBehavior:\n- Prefer using tools over guessing.\n- If the user asks what operations exist, call discover_operations.\n- If the user asks to run an operation, call run_operations with the provided operationKey and input.\n- After any tool call, summarize what you did and show the tool result clearly.\n- If run_operations fails due to missing/invalid input, ask the user for the missing fields.\n- Keep responses short and technical.\n\n\n\"dataLayer\": {\n\"customerName\": \"John\",\n\"customerEmail\": \"john@example.com\"\n}",
+            "role": "system"
+          }
+        ],
+        "model": "gpt-4o",
+        "provider": "openai",
+        "temperature": 0.2,
+        "toolIds": [
+          "8bd6877c-b447-4e04-a613-0f63e38580b4",
+          "0d0544b0-dde4-4120-a158-46d1da8b2da9"
+        ],
+        "tools": [
+          {
+            "createdAt": "2026-05-06T12:07:45.408Z",
+            "function": {
+              "description": "Discover available operation keys and their required input schema by calling the backend /discover-operations endpoint.",
+              "name": "discover_operations",
+              "parameters": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            },
+            "id": "8bd6877c-b447-4e04-a613-0f63e38580b4",
+            "orgId": "7eb8a13c-bf51-44a2-a740-71aee546817d",
+            "server": {
+              "headers": {
+                "X-Chat-Id": "40fbcfce-43f0-4bf7-96de-6c17ad288b14"
+              },
+              "url": "https://joyous-alondra-nondistorting.ngrok-free.dev/discover-operations"
+            },
+            "type": "function",
+            "updatedAt": "2026-05-06T12:07:45.408Z"
+          },
+          {
+            "createdAt": "2026-05-06T12:07:49.931Z",
+            "function": {
+              "description": "Run a specific operation by key, passing an input object. Example: operationKey=orders.list, input={email:\"john@example.com\"}.",
+              "name": "run_operation",
+              "parameters": {
+                "additionalProperties": false,
+                "properties": {
+                  "input": {
+                    "additionalProperties": true,
+                    "description": "Input payload for the operation. Shape depends on operationKey.",
+                    "properties": {},
+                    "type": "object"
+                  },
+                  "operationKey": {
+                    "description": "The operation key to run, e.g., orders.list",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "operationKey",
+                  "input"
+                ],
+                "type": "object"
+              }
+            },
+            "id": "0d0544b0-dde4-4120-a158-46d1da8b2da9",
+            "messages": [
+              {
+                "blocking": false,
+                "type": "request-start"
+              }
+            ],
+            "orgId": "7eb8a13c-bf51-44a2-a740-71aee546817d",
+            "server": {
+              "headers": {
+                "X-Chat-Id": "40fbcfce-43f0-4bf7-96de-6c17ad288b14"
+              },
+              "timeoutSeconds": 20,
+              "url": "https://joyous-alondra-nondistorting.ngrok-free.dev/run-operation"
+            },
+            "type": "function",
+            "updatedAt": "2026-05-06T12:14:24.411Z",
+            "variableExtractionPlan": {
+              "schema": {
+                "properties": {},
+                "required": [],
+                "type": "object"
+              }
+            }
+          }
+        ]
+      },
+      "name": "Tool Calling Tester",
+      "orgId": "7eb8a13c-bf51-44a2-a740-71aee546817d",
+      "transcriber": {
+        "model": "flux-general-en",
+        "provider": "deepgram"
+      },
+      "updatedAt": "2026-05-06T13:53:10.588Z"
+    },
+    "chat": {
+      "createdAt": "2026-01-27T13:43:36.410Z",
+      "id": "40fbcfce-43f0-4bf7-96de-6c17ad288b14",
+      "orgId": "7eb8a13c-bf51-44a2-a740-71aee546817d",
+      "updatedAt": "2026-05-05T14:00:32.025Z"
+    },
+    "timestamp": 1778075604283,
+    "toolCallList": [
+      {
+        "function": {
+          "arguments": {
+            "input": {
+              "email": "john@example.com"
+            },
+            "operationKey": "orders.list"
+          },
+          "name": "run_operation"
+        },
+        "id": "call_sf4wNX17FTraLj3jivTnnTi0",
+        "type": "function"
+      }
+    ],
+    "toolCalls": [
+      {
+        "function": {
+          "arguments": {
+            "input": {
+              "email": "john@example.com"
+            },
+            "operationKey": "orders.list"
+          },
+          "name": "run_operation"
+        },
+        "id": "call_sf4wNX17FTraLj3jivTnnTi0",
+        "type": "function"
+      }
+    ],
+    "toolWithToolCallList": [
+      {
+        "function": {
+          "description": "Run a specific operation by key, passing an input object. Example: operationKey=orders.list, input={email:\"john@example.com\"}.",
+          "name": "run_operation",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "input": {
+                "additionalProperties": true,
+                "description": "Input payload for the operation. Shape depends on operationKey.",
+                "properties": {},
+                "type": "object"
+              },
+              "operationKey": {
+                "description": "The operation key to run, e.g., orders.list",
+                "type": "string"
+              }
+            },
+            "required": [
+              "operationKey",
+              "input"
+            ],
+            "type": "object"
+          }
+        },
+        "messages": [
+          {
+            "blocking": false,
+            "conditions": [],
+            "contents": [],
+            "type": "request-start"
+          }
+        ],
+        "server": {
+          "headers": {
+            "X-Chat-Id": "40fbcfce-43f0-4bf7-96de-6c17ad288b14"
+          },
+          "timeoutSeconds": 20,
+          "url": "https://joyous-alondra-nondistorting.ngrok-free.dev/run-operation"
+        },
+        "toolCall": {
+          "function": {
+            "arguments": {
+              "input": {
+                "email": "john@example.com"
+              },
+              "operationKey": "orders.list"
+            },
+            "name": "run_operation"
+          },
+          "id": "call_sf4wNX17FTraLj3jivTnnTi0",
+          "type": "function"
+        },
+        "type": "function",
+        "variableExtractionPlan": {
+          "schema": {
+            "properties": {},
+            "required": [],
+            "type": "object"
+          }
+        }
+      }
+    ],
+    "type": "tool-calls"
+  }
+}
