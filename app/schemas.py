@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Generic, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -9,7 +9,7 @@ class OperationDefinition(BaseModel):
     key: str
     title: str
     description: str
-    inputSchema: dict[str, Any]
+    inputSchema: dict
 
 
 class DiscoverOperationsResponse(BaseModel):
@@ -18,64 +18,24 @@ class DiscoverOperationsResponse(BaseModel):
 
 class VapiToolResult(BaseModel):
     toolCallId: str
-    result: dict[str, Any] | None = None
-    error: dict[str, Any] | str | None = None
+    result: dict | None = None
+    error: dict | str | None = None
 
 
 class VapiToolResponse(BaseModel):
     results: list[VapiToolResult]
 
 
-class OrderSummary(BaseModel):
-    orderId: str
-    customerName: str
-    email: str
-    phone: str
-    status: str
-
-
-class OrderItem(BaseModel):
-    name: str
-    quantity: int
-    price: float
-
-
-class OrderDetail(OrderSummary):
-    items: list[OrderItem]
-    total: float
-
-
-class ListOrdersInput(BaseModel):
-    customerName: str | None = None
-    email: str | None = None
-    phone: str | None = None
-
-
-class GetOrderInput(BaseModel):
-    orderId: str = Field(min_length=1)
-
-
-class ListOrdersResult(BaseModel):
-    items: list[OrderSummary]
-    count: int
-
-
-class RunOperationResponse(BaseModel):
-    success: bool
-    operationKey: str
-    result: dict[str, Any]
-
-
 class FlattenedRunOperationRequest(BaseModel):
     assistantId: str | None = None
     teamId: str | None = None
     operationKey: str = Field(min_length=1)
-    input: dict[str, Any] = Field(default_factory=dict)
+    input: dict = Field(default_factory=dict)
 
 
 class ToolCallFunction(BaseModel):
     name: str | None = None
-    arguments: dict[str, Any] | str | None = None
+    arguments: dict | str | None = None
 
 
 class ToolCall(BaseModel):
@@ -84,7 +44,7 @@ class ToolCall(BaseModel):
     id: str | None = None
     type: str | None = None
     name: str | None = None
-    arguments: dict[str, Any] | str | None = None
+    arguments: dict | str | None = None
     function: ToolCallFunction | None = None
 
 
@@ -106,7 +66,7 @@ class NormalizedRunOperationRequest(BaseModel):
     assistantId: str | None = None
     teamId: str | None = None
     operationKey: str
-    input: dict[str, Any] = Field(default_factory=dict)
+    input: dict = Field(default_factory=dict)
 
 
 class PendingToolCall(BaseModel):
@@ -114,4 +74,41 @@ class PendingToolCall(BaseModel):
     assistantId: str | None = None
     teamId: str | None = None
     operationKey: str
-    input: dict[str, Any] = Field(default_factory=dict)
+    input: dict = Field(default_factory=dict)
+
+
+class CarRecord(BaseModel):
+    carId: str
+    vin: str
+    make: str
+    model: str
+    year: int
+    color: str
+    status: str
+    customerId: str | None = None
+
+
+class CustomerRecord(BaseModel):
+    customerId: str
+    firstName: str
+    lastName: str
+    email: str
+    phone: str
+    orderCount: int
+
+
+class OrderRecord(BaseModel):
+    orderId: str
+    customerId: str
+    carId: str
+    status: str
+    createdAt: str
+    summary: str
+
+
+T = TypeVar("T", bound=BaseModel)
+
+
+class ListResponse(BaseModel, Generic[T]):
+    items: list[T]
+    count: int

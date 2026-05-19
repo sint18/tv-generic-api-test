@@ -1,55 +1,60 @@
-# Minimal Vapi Operations API
+# Mock Customer Database API
 
-Tiny FastAPI prototype for testing whether a Vapi agent can:
+Tiny FastAPI mock backend for testing customer, car, and order lookups against hardcoded data.
 
-- call `POST /discover-operations`
-- read returned operation definitions
-- call `POST /run-operation` with the right `operationKey` and `input`
+## Public endpoints
 
-## Endpoints
+- `GET /cars`
+- `GET /customers`
+- `GET /orders`
 
-- `POST /discover-operations`
-- `POST /run-operation`
-
-Both endpoints accept arbitrary JSON payloads, print the full request payload to stdout, and write the payload to timestamped JSON files under `logs/`.
-
-`/run-operation` supports both:
-
-- a flattened payload with top-level `operationKey` and `input`
-- a raw Vapi webhook payload with nested `message.toolCallList[].function.arguments`
-
-When the incoming request is a real Vapi tool-call payload, the API responds using Vapi’s required custom tool shape:
+All endpoints return list-shaped JSON responses:
 
 ```json
 {
-  "results": [
-    {
-      "toolCallId": "call_123",
-      "result": {
-        "success": true,
-        "operationKey": "orders.list",
-        "result": {
-          "items": [],
-          "count": 0
-        }
-      }
-    }
-  ]
+  "items": [],
+  "count": 0
 }
 ```
 
-Notes:
+## Query behavior
 
-- `toolCallId` matches the incoming Vapi tool call ID exactly
-- `result` is returned as a structured JSON object
-- per Vapi guidance, tool-call errors are returned inside the `results` array rather than as non-200 responses
+### `/cars`
+
+Supports optional query params:
+
+- `carId`
+- `make`
+- `model`
+- `year`
+- `status`
+
+### `/customers`
+
+Supports optional query params:
+
+- `customerId`
+- `email`
+- `phone`
+- `name`
+
+### `/orders`
+
+Supports optional query params:
+
+- `orderId`
+- `customerId`
+- `status`
+
+This covers:
+
+- listing all orders for a customer
+- checking a single order
+- checking order status
 
 ## Run locally
 
-`uvicorn` is not currently installed in this virtualenv, so install it first if you want to run the API server:
-
 ```bash
-.venv/bin/pip install uvicorn
 .venv/bin/python -m uvicorn app.main:app --reload
 ```
 

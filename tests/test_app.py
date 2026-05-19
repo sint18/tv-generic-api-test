@@ -1,204 +1,97 @@
 from __future__ import annotations
-import shutil
+
 import unittest
 
-from fastapi import HTTPException
-
-from app.logging_utils import LOGS_DIR
-from app.main import handle_discover_operations, handle_run_operation
+from app.main import app, list_cars, list_customers, list_orders
 
 
-class VapiOperationsAppTests(unittest.TestCase):
-    def setUp(self) -> None:
-        if LOGS_DIR.exists():
-            shutil.rmtree(LOGS_DIR)
+class MockCustomerDatabaseApiTests(unittest.TestCase):
+    def test_only_plain_mock_routes_are_registered(self) -> None:
+        self.assertEqual([route.path for route in app.routes], ["/cars", "/customers", "/orders"])
 
-    def tearDown(self) -> None:
-        if LOGS_DIR.exists():
-            shutil.rmtree(LOGS_DIR)
+    def test_cars_returns_all_items_without_filters(self) -> None:
+        response = list_cars()
 
-    def test_discover_operations_returns_hardcoded_operations_and_logs_payload(self) -> None:
-        payload = {"assistantId": "agent-a", "teamId": "team-a", "message": {"type": "tool-calls"}}
+        self.assertEqual(response.count, 4)
+        self.assertEqual(len(response.items), 4)
 
-        response = handle_discover_operations(payload)
+    def test_cars_filters_by_car_id(self) -> None:
+        response = list_cars(carId="CAR-1002")
 
-        self.assertEqual(len(response.operations), 2)
-        self.assertEqual(response.operations[0].key, "orders.list")
-        self.assertEqual(response.operations[1].key, "orders.get")
-        self.assert_log_written("discover-operations")
+        self.assertEqual(response.count, 1)
+        self.assertEqual(response.items[0].carId, "CAR-1002")
 
-    def test_discover_operations_returns_vapi_results_shape_for_tool_call_payload(self) -> None:
-        payload = {
-            "assistantId": "agent-a",
-            "teamId": "team-a",
-            "message": {
-                "toolCallList": [
-                    {
-                        "id": "discover-call-1",
-                        "type": "function",
-                        "function": {
-                            "name": "discover-operations",
-                            "arguments": {},
-                        },
-                    }
-                ]
-            },
-        }
+    def test_cars_filters_by_make_and_status(self) -> None:
+        response = list_cars(make="Tesla", status="available")
 
-        response = handle_discover_operations(payload)
+        self.assertEqual(response.count, 1)
+        self.assertEqual(response.items[0].make, "Tesla")
+        self.assertEqual(response.items[0].status, "available")
 
-        self.assertEqual(response.results[0].toolCallId, "discover-call-1")
-        self.assertEqual(response.results[0].result["operations"][0]["key"], "orders.list")
-        self.assertEqual(response.results[0].result["operations"][1]["key"], "orders.get")
+    def test_customers_returns_all_items_without_filters(self) -> None:
+        response = list_customers()
 
-    def test_run_operation_list_supports_flattened_payload(self) -> None:
-        payload = {
-            "assistantId": "agent-a",
-            "teamId": "team-a",
-            "operationKey": "orders.list",
-            "input": {"email": "john@example.com"},
-        }
+        self.assertEqual(response.count, 3)
+        self.assertEqual(len(response.items), 3)
 
-        response = handle_run_operation(payload)
+    def test_customers_filters_by_customer_id(self) -> None:
+        response = list_customers(customerId="CUST-1002")
 
-        self.assertTrue(response.success)
-        self.assertEqual(response.operationKey, "orders.list")
-        self.assertEqual(response.result["count"], 1)
-        self.assertEqual(response.result["items"][0]["orderId"], "ORD-1001")
-        self.assert_log_written("run-operation")
+        self.assertEqual(response.count, 1)
+        self.assertEqual(response.items[0].customerId, "CUST-1002")
+        self.assertEqual(response.items[0].orderCount, 1)
 
-    def test_run_operation_get_supports_flattened_payload(self) -> None:
-        payload = {
-            "assistantId": "agent-a",
-            "teamId": "team-a",
-            "operationKey": "orders.get",
-            "input": {"orderId": "ORD-1001"},
-        }
+    def test_customers_supports_email_and_phone_lookup(self) -> None:
+        by_email = list_customers(email="alex.morgan@example.com")
+        by_phone = list_customers(phone="+447700900223")
 
-        response = handle_run_operation(payload)
+        self.assertEqual(by_email.count, 1)
+        self.assertEqual(by_email.items[0].customerId, "CUST-1003")
+        self.assertEqual(by_phone.count, 1)
+        self.assertEqual(by_phone.items[0].customerId, "CUST-1002")
 
-        self.assertTrue(response.success)
-        self.assertEqual(response.operationKey, "orders.get")
-        self.assertEqual(response.result["orderId"], "ORD-1001")
-        self.assertEqual(response.result["total"], 79.99)
+    def test_orders_returns_all_items_without_filters(self) -> None:
+        response = list_orders()
 
-    def test_run_operation_extracts_nested_vapi_arguments(self) -> None:
-        payload = {
-            "assistantId": "agent-a",
-            "teamId": "team-a",
-            "message": {
-                "toolCallList": [
-                    {
-                        "id": "test-dev-call-1",
-                        "type": "function",
-                        "function": {
-                            "name": "orders-tool",
-                            "arguments": {
-                                "operationKey": "orders.list",
-                                "input": {"email": "john@example.com"},
-                            },
-                        },
-                    }
-                ]
-            },
-        }
+        self.assertEqual(response.count, 4)
+        self.assertEqual(len(response.items), 4)
 
-        response = handle_run_operation(payload)
+    def test_orders_filters_by_order_id(self) -> None:
+        response = list_orders(orderId="ORD-2002")
 
-        self.assertTrue(response.results[0].result["success"])
-        self.assertEqual(response.results[0].result["result"]["count"], 1)
-        self.assertEqual(response.results[0].result["result"]["items"][0]["email"], "john@example.com")
+        self.assertEqual(response.count, 1)
+        self.assertEqual(response.items[0].orderId, "ORD-2002")
+        self.assertEqual(response.items[0].status, "processing")
 
-    def test_run_operation_returns_vapi_results_shape_for_tool_call_payload(self) -> None:
-        payload = {
-            "assistantId": "agent-a",
-            "teamId": "team-a",
-            "message": {
-                "toolCallList": [
-                    {
-                        "id": "run-call-1",
-                        "type": "function",
-                        "function": {
-                            "name": "orders-tool",
-                            "arguments": {
-                                "operationKey": "orders.list",
-                                "input": {"email": "john@example.com"},
-                            },
-                        },
-                    }
-                ]
-            },
-        }
+    def test_orders_returns_all_orders_for_customer(self) -> None:
+        response = list_orders(customerId="CUST-1001")
 
-        response = handle_run_operation(payload)
+        self.assertEqual(response.count, 2)
+        self.assertTrue(all(item.customerId == "CUST-1001" for item in response.items))
 
-        self.assertEqual(response.results[0].toolCallId, "run-call-1")
-        self.assertIsInstance(response.results[0].result, dict)
-        self.assertTrue(response.results[0].result["success"])
-        self.assertEqual(response.results[0].result["operationKey"], "orders.list")
-        self.assertEqual(response.results[0].result["result"]["count"], 1)
+    def test_orders_filters_by_status(self) -> None:
+        response = list_orders(status="delivered")
 
-    def test_run_operation_rejects_unknown_operation_key(self) -> None:
-        payload = {"operationKey": "orders.delete", "input": {}}
+        self.assertEqual(response.count, 1)
+        self.assertEqual(response.items[0].orderId, "ORD-2003")
 
-        with self.assertRaises(HTTPException) as context:
-            handle_run_operation(payload)
+    def test_orders_supports_combined_customer_and_status_filters(self) -> None:
+        response = list_orders(customerId="CUST-1001", status="shipped")
 
-        self.assertEqual(context.exception.status_code, 400)
-        self.assertIn("Unsupported operationKey", context.exception.detail)
+        self.assertEqual(response.count, 1)
+        self.assertEqual(response.items[0].orderId, "ORD-2001")
 
-    def test_run_operation_rejects_missing_order_id(self) -> None:
-        payload = {"operationKey": "orders.get", "input": {}}
+    def test_empty_results_return_zero_count(self) -> None:
+        cars_response = list_cars(make="Volvo")
+        customers_response = list_customers(customerId="CUST-9999")
+        orders_response = list_orders(customerId="CUST-9999")
 
-        with self.assertRaises(HTTPException) as context:
-            handle_run_operation(payload)
-
-        self.assertEqual(context.exception.status_code, 422)
-
-    def test_run_operation_rejects_unextractable_vapi_payload(self) -> None:
-        payload = {
-            "assistantId": "agent-a",
-            "teamId": "team-a",
-            "message": {"toolCallList": [{"function": {"name": "orders-tool", "arguments": {}}}]},
-        }
-
-        response = handle_run_operation(payload)
-
-        self.assertEqual(response.results[0].toolCallId, "unknown-tool-call-id")
-        self.assertEqual(response.results[0].error["message"], "Missing tool call ID in Vapi payload.")
-
-    def test_run_operation_returns_vapi_error_with_http_200_style_payload(self) -> None:
-        payload = {
-            "assistantId": "agent-a",
-            "teamId": "team-a",
-            "message": {
-                "toolCallList": [
-                    {
-                        "id": "run-call-2",
-                        "type": "function",
-                        "function": {
-                            "name": "orders-tool",
-                            "arguments": {
-                                "operationKey": "orders.get",
-                                "input": {},
-                            },
-                        },
-                    }
-                ]
-            },
-        }
-
-        response = handle_run_operation(payload)
-
-        self.assertEqual(response.results[0].toolCallId, "run-call-2")
-        self.assertIsNone(response.results[0].result)
-        self.assertIsInstance(response.results[0].error, dict)
-        self.assertNotIn("\n", response.results[0].error["message"])
-
-    def assert_log_written(self, endpoint_name: str) -> None:
-        endpoint_dir = LOGS_DIR / endpoint_name
-        self.assertTrue(endpoint_dir.exists())
-        self.assertEqual(len(list(endpoint_dir.glob("*.json"))), 1)
+        self.assertEqual(cars_response.items, [])
+        self.assertEqual(cars_response.count, 0)
+        self.assertEqual(customers_response.items, [])
+        self.assertEqual(customers_response.count, 0)
+        self.assertEqual(orders_response.items, [])
+        self.assertEqual(orders_response.count, 0)
 
 
 if __name__ == "__main__":

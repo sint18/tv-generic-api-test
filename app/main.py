@@ -1,67 +1,106 @@
 from __future__ import annotations
 
-from typing import Any
+from fastapi import FastAPI
 
-from fastapi import FastAPI, HTTPException, Request
-
-from app.logging_utils import log_payload
-from app.operations import (
-    build_vapi_discover_response,
-    build_vapi_run_operation_response,
-    get_operations,
-    normalize_run_operation_payload,
-    run_operation,
-)
-from app.schemas import DiscoverOperationsResponse, RunOperationResponse, VapiToolResponse
+from app.mock_data import CARS, CUSTOMERS, ORDERS
+from app.schemas import CarRecord, CustomerRecord, ListResponse, OrderRecord
 
 app = FastAPI(
-    title="Minimal Vapi Operations API",
-    version="0.1.0",
-    docs_url=None,
-    redoc_url=None,
-    openapi_url=None,
+    title="Mock Customer Database API",
+    version="0.2.0",
+    docs_url="/docs",
+    redoc_url="/redoc",
+    openapi_url="/openapi.json",
 )
 
 
-@app.post("/discover-operations", response_model=DiscoverOperationsResponse | VapiToolResponse)
-async def discover_operations(request: Request) -> DiscoverOperationsResponse | VapiToolResponse:
-    payload = await _read_json_payload(request)
-    return handle_discover_operations(payload)
+@app.get("/cars", response_model=ListResponse[CarRecord])
+async def cars_endpoint(
+    carId: str | None = None,
+    make: str | None = None,
+    model: str | None = None,
+    year: int | None = None,
+    status: str | None = None,
+) -> ListResponse[CarRecord]:
+    return list_cars(carId=carId, make=make, model=model, year=year, status=status)
 
 
-@app.post("/run-operation", response_model=RunOperationResponse | VapiToolResponse)
-async def run_operation_endpoint(request: Request) -> RunOperationResponse | VapiToolResponse:
-    payload = await _read_json_payload(request)
-    return handle_run_operation(payload)
+@app.get("/customers", response_model=ListResponse[CustomerRecord])
+async def customers_endpoint(
+    customerId: str | None = None,
+    email: str | None = None,
+    phone: str | None = None,
+    name: str | None = None,
+) -> ListResponse[CustomerRecord]:
+    return list_customers(customerId=customerId, email=email, phone=phone, name=name)
 
 
-def handle_discover_operations(payload: dict[str, Any]) -> DiscoverOperationsResponse | VapiToolResponse:
-    log_payload("discover-operations", payload)
-    if _is_vapi_tool_request(payload):
-        return build_vapi_discover_response(payload)
-    return DiscoverOperationsResponse(operations=get_operations())
+@app.get("/orders", response_model=ListResponse[OrderRecord])
+async def orders_endpoint(
+    orderId: str | None = None,
+    customerId: str | None = None,
+    status: str | None = None,
+) -> ListResponse[OrderRecord]:
+    return list_orders(orderId=orderId, customerId=customerId, status=status)
 
 
-def handle_run_operation(payload: dict[str, Any]) -> RunOperationResponse | VapiToolResponse:
-    log_payload("run-operation", payload)
-    if _is_vapi_tool_request(payload):
-        return build_vapi_run_operation_response(payload)
-    normalized_request = normalize_run_operation_payload(payload)
-    return run_operation(normalized_request)
+def list_cars(
+    carId: str | None = None,
+    make: str | None = None,
+    model: str | None = None,
+    year: int | None = None,
+    status: str | None = None,
+) -> ListResponse[CarRecord]:
+    items = []
+    for car in CARS:
+        if carId and car.carId != carId:
+            continue
+        if make and car.make.lower() != make.lower():
+            continue
+        if model and car.model.lower() != model.lower():
+            continue
+        if year is not None and car.year != year:
+            continue
+        if status and car.status.lower() != status.lower():
+            continue
+        items.append(car)
+    return ListResponse(items=items, count=len(items))
 
 
-async def _read_json_payload(request: Request) -> dict[str, Any]:
-    try:
-        payload = await request.json()
-    except Exception as exc:  # pragma: no cover - FastAPI/Starlette JSON parsing detail
-        raise HTTPException(status_code=400, detail="Request body must be valid JSON.") from exc
+def list_customers(
+    customerId: str | None = None,
+    email: str | None = None,
+    phone: str | None = None,
+    name: str | None = None,
+) -> ListResponse[CustomerRecord]:
+    items = []
+    for customer in CUSTOMERS:
+        if customerId and customer.customerId != customerId:
+            continue
+        if email and customer.email.lower() != email.lower():
+            continue
+        if phone and customer.phone != phone:
+            continue
+        if name:
+            full_name = f"{customer.firstName} {customer.lastName}".lower()
+            if name.lower() not in full_name:
+                continue
+        items.append(customer)
+    return ListResponse(items=items, count=len(items))
 
-    if not isinstance(payload, dict):
-        raise HTTPException(status_code=400, detail="Request body must be a JSON object.")
 
-    return payload
-
-
-def _is_vapi_tool_request(payload: dict[str, Any]) -> bool:
-    message = payload.get("message")
-    return isinstance(message, dict) and isinstance(message.get("toolCallList"), list)
+def list_orders(
+    orderId: str | None = None,
+    customerId: str | None = None,
+    status: str | None = None,
+) -> ListResponse[OrderRecord]:
+    items = []
+    for order in ORDERS:
+        if orderId and order.orderId != orderId:
+            continue
+        if customerId and order.customerId != customerId:
+            continue
+        if status and order.status.lower() != status.lower():
+            continue
+        items.append(order)
+    return ListResponse(items=items, count=len(items))
