@@ -1,0 +1,237 @@
+{
+  "message": {
+    "artifact": {
+      "messages": [
+        {
+          "message": "You are a test agent whose primary goal is to validate tool calling.\n\nBehavior:\n- Prefer using tools over guessing.\n- If the user asks what operations exist, call discover_operations.\n- If the user asks to run an operation, call run_operations with the provided operationKey and input.\n- After any tool call, summarize what you did and show the tool result clearly.\n- If run_operations fails due to missing/invalid input, ask the user for the missing fields.\n- Keep responses short and technical.",
+          "role": "system",
+          "secondsFromStart": 0,
+          "time": 1778069485206
+        },
+        {
+          "endTime": 1778069485206,
+          "message": "First, call discover_operations to learn what operations are available. Then, if orders.list is available, call run_operations with operationKey=\"orders.list\" and input={\"email\":\"john@example.com\"}. Show me the results.",
+          "role": "user",
+          "secondsFromStart": 0,
+          "time": 1778069485206
+        },
+        {
+          "message": "",
+          "role": "tool_calls",
+          "secondsFromStart": 2.511,
+          "time": 1778069487717,
+          "toolCalls": [
+            {
+              "function": {
+                "arguments": "{}",
+                "name": "discover_operations"
+              },
+              "id": "call_qyF8Wwafojdrdjw3PbPjKiEF",
+              "type": "function"
+            },
+            {
+              "function": {
+                "arguments": "{\n  \"operationKey\": \"orders.list\",\n  \"input\": {\"email\": \"john@example.com\"}\n}",
+                "name": "run_operations"
+              },
+              "id": "call_B368BfozsuduA1WhH7ysHq58",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "endTime": 1778069487718,
+          "message": "This'll just take a sec",
+          "role": "bot",
+          "secondsFromStart": 2.512,
+          "time": 1778069487718
+        }
+      ],
+      "messagesOpenAIFormatted": [
+        {
+          "content": "You are a test agent whose primary goal is to validate tool calling.\n\nBehavior:\n- Prefer using tools over guessing.\n- If the user asks what operations exist, call discover_operations.\n- If the user asks to run an operation, call run_operations with the provided operationKey and input.\n- After any tool call, summarize what you did and show the tool result clearly.\n- If run_operations fails due to missing/invalid input, ask the user for the missing fields.\n- Keep responses short and technical.",
+          "role": "system"
+        },
+        {
+          "content": "First, call discover_operations to learn what operations are available. Then, if orders.list is available, call run_operations with operationKey=\"orders.list\" and input={\"email\":\"john@example.com\"}. Show me the results.",
+          "role": "user"
+        },
+        {
+          "role": "assistant",
+          "tool_calls": [
+            {
+              "function": {
+                "arguments": "{}",
+                "name": "discover_operations"
+              },
+              "id": "call_qyF8Wwafojdrdjw3PbPjKiEF",
+              "type": "function"
+            },
+            {
+              "function": {
+                "arguments": "{\n  \"operationKey\": \"orders.list\",\n  \"input\": {\"email\": \"john@example.com\"}\n}",
+                "name": "run_operations"
+              },
+              "id": "call_B368BfozsuduA1WhH7ysHq58",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "content": "Tool Result Still Pending But Proceed Further If Possible.",
+          "role": "tool",
+          "tool_call_id": "call_qyF8Wwafojdrdjw3PbPjKiEF"
+        },
+        {
+          "content": "Tool Result Still Pending But Proceed Further If Possible.",
+          "role": "tool",
+          "tool_call_id": "call_B368BfozsuduA1WhH7ysHq58"
+        },
+        {
+          "content": "This'll just take a sec",
+          "role": "assistant"
+        }
+      ]
+    },
+    "assistant": {
+      "createdAt": "2026-05-06T12:07:55.078Z",
+      "firstMessage": "Hi! I can test tool calling. Want me to discover available operations or run one now?",
+      "id": "67127fc4-1948-4153-ba7b-88320f0d2367",
+      "model": {
+        "messages": [
+          {
+            "content": "You are a test agent whose primary goal is to validate tool calling.\n\nBehavior:\n- Prefer using tools over guessing.\n- If the user asks what operations exist, call discover_operations.\n- If the user asks to run an operation, call run_operations with the provided operationKey and input.\n- After any tool call, summarize what you did and show the tool result clearly.\n- If run_operations fails due to missing/invalid input, ask the user for the missing fields.\n- Keep responses short and technical.",
+            "role": "system"
+          }
+        ],
+        "model": "gpt-4o",
+        "provider": "openai",
+        "temperature": 0.2,
+        "toolIds": [
+          "8bd6877c-b447-4e04-a613-0f63e38580b4",
+          "0d0544b0-dde4-4120-a158-46d1da8b2da9"
+        ],
+        "tools": [
+          {
+            "createdAt": "2026-05-06T12:07:45.408Z",
+            "function": {
+              "description": "Discover available operation keys and their required input schema by calling the backend /discover-operations endpoint.",
+              "name": "discover_operations",
+              "parameters": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            },
+            "id": "8bd6877c-b447-4e04-a613-0f63e38580b4",
+            "orgId": "7eb8a13c-bf51-44a2-a740-71aee546817d",
+            "server": {
+              "headers": {
+                "X-Chat-Id": "d1f3816a-5c82-4db2-bfca-0a550daacd8f"
+              },
+              "url": "https://joyous-alondra-nondistorting.ngrok-free.dev/discover-operations"
+            },
+            "type": "function",
+            "updatedAt": "2026-05-06T12:07:45.408Z"
+          },
+          {
+            "createdAt": "2026-05-06T12:07:49.931Z",
+            "function": {
+              "description": "Run a specific operation by key, passing an input object. Example: operationKey=orders.list, input={email:\"john@example.com\"}.",
+              "name": "run_operations",
+              "parameters": {
+                "additionalProperties": false,
+                "properties": {
+                  "input": {
+                    "additionalProperties": true,
+                    "description": "Input payload for the operation. Shape depends on operationKey.",
+                    "type": "object"
+                  },
+                  "operationKey": {
+                    "description": "The operation key to run, e.g., orders.list",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "operationKey",
+                  "input"
+                ],
+                "type": "object"
+              }
+            },
+            "id": "0d0544b0-dde4-4120-a158-46d1da8b2da9",
+            "orgId": "7eb8a13c-bf51-44a2-a740-71aee546817d",
+            "server": {
+              "headers": {
+                "X-Chat-Id": "d1f3816a-5c82-4db2-bfca-0a550daacd8f"
+              },
+              "url": "https://joyous-alondra-nondistorting.ngrok-free.dev/run-operations"
+            },
+            "type": "function",
+            "updatedAt": "2026-05-06T12:07:49.931Z"
+          }
+        ]
+      },
+      "name": "Tool Calling Tester",
+      "orgId": "7eb8a13c-bf51-44a2-a740-71aee546817d",
+      "updatedAt": "2026-05-06T12:07:55.078Z"
+    },
+    "chat": {
+      "createdAt": "2026-01-27T13:43:36.410Z",
+      "id": "d1f3816a-5c82-4db2-bfca-0a550daacd8f",
+      "orgId": "7eb8a13c-bf51-44a2-a740-71aee546817d",
+      "updatedAt": "2026-05-05T14:00:32.025Z"
+    },
+    "timestamp": 1778069487727,
+    "toolCallList": [
+      {
+        "function": {
+          "arguments": {},
+          "name": "discover_operations"
+        },
+        "id": "call_qyF8Wwafojdrdjw3PbPjKiEF",
+        "type": "function"
+      }
+    ],
+    "toolCalls": [
+      {
+        "function": {
+          "arguments": {},
+          "name": "discover_operations"
+        },
+        "id": "call_qyF8Wwafojdrdjw3PbPjKiEF",
+        "type": "function"
+      }
+    ],
+    "toolWithToolCallList": [
+      {
+        "function": {
+          "description": "Discover available operation keys and their required input schema by calling the backend /discover-operations endpoint.",
+          "name": "discover_operations",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {},
+            "type": "object"
+          }
+        },
+        "messages": [],
+        "server": {
+          "headers": {
+            "X-Chat-Id": "d1f3816a-5c82-4db2-bfca-0a550daacd8f"
+          },
+          "url": "https://joyous-alondra-nondistorting.ngrok-free.dev/discover-operations"
+        },
+        "toolCall": {
+          "function": {
+            "arguments": {},
+            "name": "discover_operations"
+          },
+          "id": "call_qyF8Wwafojdrdjw3PbPjKiEF",
+          "type": "function"
+        },
+        "type": "function"
+      }
+    ],
+    "type": "tool-calls"
+  }
+}
