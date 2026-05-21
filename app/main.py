@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Query, Request, Security, status
+from fastapi import Body, FastAPI, HTTPException, Query, Request, Security, status
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -11,14 +11,24 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from app.mock_data import (
     BROKER_VEHICLE_TEMPLATES,
     DISABLED_BROKER_TOKEN,
+    QUOTE_STORE,
+    RESERVATION_CONFLICT_VEHICLE_IDS,
     TAX_BAND_CONFIGS,
     VALID_BROKER_TOKEN,
+    build_conflict_response,
     build_forbidden_response,
     build_not_found_response,
+    build_quote_success_response,
+    build_reservation_success_response,
     build_unauthenticated_response,
+    build_vehicle_list_response,
+    build_vehicle_prices_response,
     build_vehicle_success_response,
+    create_quote_record,
+    create_reservation_record,
+    vehicle_search_items,
 )
-from app.schemas import MessageResponse, VehicleSuccessResponse
+from app.schemas import MessageResponse, QuoteCreateRequest, ReservationRequest, VehicleSuccessResponse
 
 app = FastAPI(
     title="Calas Agent API",
@@ -32,7 +42,15 @@ app = FastAPI(
         {
             "name": "Broker Agent - Vehicles",
             "description": "\nAPIs for retrieving a broker vehicle by vehicle specification.",
-        }
+        },
+        {
+            "name": "Broker Agent - Quotes",
+            "description": "\nAPIs for creating and retrieving mock broker quotes.",
+        },
+        {
+            "name": "Broker Agent - Reservations",
+            "description": "\nAPIs for reserving mock broker vehicles.",
+        },
     ],
 )
 
@@ -59,9 +77,41 @@ async def openapi_yaml() -> PlainTextResponse:
 
 @app.exception_handler(HTTPException)
 async def http_exception_handler(_: Request, exc: HTTPException) -> JSONResponse:
-    if exc.status_code in {401, 403, 404} and isinstance(exc.detail, str):
+    if exc.status_code in {401, 403, 404, 409} and isinstance(exc.detail, str):
         return JSONResponse(status_code=exc.status_code, content={"message": exc.detail})
     return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+
+
+@app.get(
+    "/api/agent/broker/vehicles",
+    tags=["Broker Agent - Vehicles"],
+    summary="List broker vehicles.",
+    responses={
+        401: {"model": MessageResponse, "content": {"application/json": {"example": build_unauthenticated_response()}}},
+        403: {"model": MessageResponse, "content": {"application/json": {"example": build_forbidden_response()}}},
+    },
+)
+async def list_broker_vehicles_endpoint(
+    make: str | None = None,
+    model: str | None = None,
+    fuel_type: str | None = None,
+    is_featured: bool | None = None,
+    min_price_per_month: float | None = Query(default=None, ge=0),
+    max_price_per_month: float | None = Query(default=None, ge=0),
+    page: int = Query(default=1, ge=1),
+    per_page: int = Query(default=10, ge=1, le=50),
+    _: None = Security(authorize_broker_request),
+) -> dict[str, Any]:
+    return list_broker_vehicles(
+        make=make,
+        model=model,
+        fuel_type=fuel_type,
+        is_featured=is_featured,
+        min_price_per_month=min_price_per_month,
+        max_price_per_month=max_price_per_month,
+        page=page,
+        per_page=per_page,
+    )
 
 
 @app.get(
@@ -101,18 +151,9 @@ async def http_exception_handler(_: Request, exc: HTTPException) -> JSONResponse
                 }
             }
         },
-        401: {
-            "model": MessageResponse,
-            "content": {"application/json": {"example": build_unauthenticated_response()}},
-        },
-        403: {
-            "model": MessageResponse,
-            "content": {"application/json": {"example": build_forbidden_response()}},
-        },
-        404: {
-            "model": MessageResponse,
-            "content": {"application/json": {"example": build_not_found_response()}},
-        },
+        401: {"model": MessageResponse, "content": {"application/json": {"example": build_unauthenticated_response()}}},
+        403: {"model": MessageResponse, "content": {"application/json": {"example": build_forbidden_response()}}},
+        404: {"model": MessageResponse, "content": {"application/json": {"example": build_not_found_response()}}},
     },
 )
 async def get_broker_vehicle_endpoint(
@@ -131,21 +172,185 @@ async def get_broker_vehicle_endpoint(
     return get_broker_vehicle(id, tax_band_reference, maintenance_included)
 
 
+@app.get(
+    "/api/agent/broker/vehicles/{id}/prices",
+    tags=["Broker Agent - Vehicles"],
+    summary="Get broker vehicle prices.",
+    responses={
+        401: {"model": MessageResponse, "content": {"application/json": {"example": build_unauthenticated_response()}}},
+        403: {"model": MessageResponse, "content": {"application/json": {"example": build_forbidden_response()}}},
+        404: {"model": MessageResponse, "content": {"application/json": {"example": build_not_found_response()}}},
+    },
+)
+async def get_broker_vehicle_prices_endpoint(
+    id: int,
+    tax_band_reference: str = Query(..., example="salary-sacrifice-band-one"),
+    maintenance_included: bool = Query(True),
+    _: None = Security(authorize_broker_request),
+) -> dict[str, Any]:
+    return get_broker_vehicle_prices(id, tax_band_reference, maintenance_included)
+
+
+@app.post(
+    "/api/agent/broker/quotes",
+    tags=["Broker Agent - Quotes"],
+    summary="Create a broker quote.",
+    responses={
+        401: {"model": MessageResponse, "content": {"application/json": {"example": build_unauthenticated_response()}}},
+        403: {"model": MessageResponse, "content": {"application/json": {"example": build_forbidden_response()}}},
+        404: {"model": MessageResponse, "content": {"application/json": {"example": build_not_found_response()}}},
+    },
+)
+async def create_quote_endpoint(
+    payload: QuoteCreateRequest = Body(...),
+    _: None = Security(authorize_broker_request),
+) -> dict[str, Any]:
+    return create_quote(payload)
+
+
+@app.get(
+    "/api/agent/broker/quotes/{id}",
+    tags=["Broker Agent - Quotes"],
+    summary="Get a broker quote.",
+    responses={
+        401: {"model": MessageResponse, "content": {"application/json": {"example": build_unauthenticated_response()}}},
+        403: {"model": MessageResponse, "content": {"application/json": {"example": build_forbidden_response()}}},
+        404: {"model": MessageResponse, "content": {"application/json": {"example": build_not_found_response()}}},
+    },
+)
+async def get_quote_endpoint(
+    id: str,
+    _: None = Security(authorize_broker_request),
+) -> dict[str, Any]:
+    return get_quote(id)
+
+
+@app.post(
+    "/api/agent/broker/vehicles/{id}/reserve",
+    tags=["Broker Agent - Reservations"],
+    summary="Reserve a broker vehicle.",
+    responses={
+        401: {"model": MessageResponse, "content": {"application/json": {"example": build_unauthenticated_response()}}},
+        403: {"model": MessageResponse, "content": {"application/json": {"example": build_forbidden_response()}}},
+        404: {"model": MessageResponse, "content": {"application/json": {"example": build_not_found_response()}}},
+        409: {"model": MessageResponse, "content": {"application/json": {"example": build_conflict_response()}}},
+    },
+)
+async def reserve_vehicle_endpoint(
+    id: int,
+    payload: ReservationRequest = Body(...),
+    _: None = Security(authorize_broker_request),
+) -> dict[str, Any]:
+    return reserve_vehicle(id, payload)
+
+
+def list_broker_vehicles(
+    make: str | None = None,
+    model: str | None = None,
+    fuel_type: str | None = None,
+    is_featured: bool | None = None,
+    min_price_per_month: float | None = None,
+    max_price_per_month: float | None = None,
+    page: int = 1,
+    per_page: int = 10,
+) -> dict[str, Any]:
+    items = []
+    for vehicle in vehicle_search_items():
+        if make and vehicle["make"].lower() != make.lower():
+            continue
+        if model and vehicle["model"].lower() != model.lower():
+            continue
+        if fuel_type and vehicle["fuel_type"].lower() != fuel_type.lower():
+            continue
+        if is_featured is not None and vehicle["is_featured"] != is_featured:
+            continue
+        if min_price_per_month is not None and vehicle["lowest_price_per_month"] < min_price_per_month:
+            continue
+        if max_price_per_month is not None and vehicle["lowest_price_per_month"] > max_price_per_month:
+            continue
+        items.append(vehicle)
+
+    total = len(items)
+    start = (page - 1) * per_page
+    end = start + per_page
+    return build_vehicle_list_response(items[start:end], page, per_page, total)
+
+
 def get_broker_vehicle(
     vehicle_specification_id: int,
     tax_band_reference: str,
     maintenance_included: bool = True,
 ) -> dict[str, Any]:
-    if not tax_band_reference.startswith("salary-sacrifice-band-") or tax_band_reference not in TAX_BAND_CONFIGS:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="The tax_band_reference must start with `salary-sacrifice-band-` and be a supported band.",
-        )
+    validate_tax_band_reference(tax_band_reference)
 
     if vehicle_specification_id not in BROKER_VEHICLE_TEMPLATES:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=build_not_found_response()["message"])
 
     return build_vehicle_success_response(vehicle_specification_id, tax_band_reference, maintenance_included)
+
+
+def get_broker_vehicle_prices(
+    vehicle_specification_id: int,
+    tax_band_reference: str,
+    maintenance_included: bool = True,
+) -> dict[str, Any]:
+    validate_tax_band_reference(tax_band_reference)
+
+    if vehicle_specification_id not in BROKER_VEHICLE_TEMPLATES:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=build_not_found_response()["message"])
+
+    return build_vehicle_prices_response(vehicle_specification_id, tax_band_reference, maintenance_included)
+
+
+def create_quote(payload: QuoteCreateRequest) -> dict[str, Any]:
+    validate_tax_band_reference(payload.tax_band_reference)
+
+    if payload.vehicle_specification_id not in BROKER_VEHICLE_TEMPLATES:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=build_not_found_response()["message"])
+
+    if payload.term_in_months not in {24, 36, 48}:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Supported terms are 24, 36, or 48 months.")
+
+    quote = create_quote_record(
+        vehicle_specification_id=payload.vehicle_specification_id,
+        term_in_months=payload.term_in_months,
+        annual_mileage=payload.annual_mileage,
+        tax_band_reference=payload.tax_band_reference,
+        maintenance_included=payload.maintenance_included,
+        customer_reference=payload.customer_reference,
+    )
+    quote["pricing_preview"] = get_broker_vehicle_prices(
+        payload.vehicle_specification_id,
+        payload.tax_band_reference,
+        payload.maintenance_included,
+    )["data"]["prices"][0]
+    return build_quote_success_response(quote, message="Quote created successfully")
+
+
+def get_quote(quote_id: str) -> dict[str, Any]:
+    quote = QUOTE_STORE.get(quote_id)
+    if quote is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=build_not_found_response()["message"])
+    return build_quote_success_response(quote)
+
+
+def reserve_vehicle(vehicle_specification_id: int, payload: ReservationRequest) -> dict[str, Any]:
+    if vehicle_specification_id not in BROKER_VEHICLE_TEMPLATES:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=build_not_found_response()["message"])
+
+    if vehicle_specification_id in RESERVATION_CONFLICT_VEHICLE_IDS:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=build_conflict_response()["message"])
+
+    reservation = create_reservation_record(vehicle_specification_id, payload.customer_reference, payload.reservation_note)
+    return build_reservation_success_response(reservation)
+
+
+def validate_tax_band_reference(tax_band_reference: str) -> None:
+    if not tax_band_reference.startswith("salary-sacrifice-band-") or tax_band_reference not in TAX_BAND_CONFIGS:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="The tax_band_reference must start with `salary-sacrifice-band-` and be a supported band.",
+        )
 
 
 def custom_openapi() -> dict[str, Any]:
@@ -162,12 +367,11 @@ def custom_openapi() -> dict[str, Any]:
     )
 
     security_schemes = openapi_schema.setdefault("components", {}).setdefault("securitySchemes", {})
-    bearer_config = security_schemes.pop("HTTPBearer", None)
+    security_schemes.pop("HTTPBearer", None)
     security_schemes["default"] = {
         "type": "http",
         "scheme": "bearer",
         "description": "Use the Bearer token provided by your administrator.",
-        **({} if bearer_config is None else {}),
     }
     openapi_schema["security"] = [{"default": []}]
 
@@ -182,7 +386,11 @@ def custom_openapi() -> dict[str, Any]:
             "schema": {"type": "integer"},
         }
     ]
-    vehicle_path["get"]["security"] = [{"default": []}]
+
+    for path_item in openapi_schema["paths"].values():
+        for method_name, operation in path_item.items():
+            if isinstance(operation, dict):
+                operation["security"] = [{"default": []}]
 
     app.openapi_schema = openapi_schema
     return app.openapi_schema

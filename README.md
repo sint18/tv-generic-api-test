@@ -1,6 +1,6 @@
 # Calas Agent API Mock
 
-Mock FastAPI implementation aligned to the provided Calas Agent API broker vehicle spec.
+Mock FastAPI implementation for testing broker-agent tool workflows around vehicle discovery, pricing, quotes, and reservations.
 
 ## Authorization
 
@@ -18,35 +18,79 @@ Disabled mock token for testing `403`:
 broker-agent-disabled-token-2026
 ```
 
-## Public endpoint
+## Public endpoints
 
+- `GET /api/agent/broker/vehicles`
 - `GET /api/agent/broker/vehicles/{id}`
+- `GET /api/agent/broker/vehicles/{id}/prices`
+- `POST /api/agent/broker/quotes`
+- `GET /api/agent/broker/quotes/{id}`
+- `POST /api/agent/broker/vehicles/{id}/reserve`
 
-Query params:
+## Useful mock behaviors
 
-- `tax_band_reference` required, for example `salary-sacrifice-band-one`
-- `maintenance_included` optional, defaults to `true`
+- vehicle `123`: details and colors retrieved
+- vehicle `124`: details pending and colors pending
+- vehicle `125`: details failed and colors retrieved
+- vehicles `125` and `128`: reservation conflict
+- quote ids `Q-1001` to `Q-1004`: seeded quote records
 
-Mock vehicle variants:
+## Example requests
 
-- `123` details and colors retrieved
-- `124` details pending and colors pending
-- `125` details failed and colors retrieved
+List vehicles:
 
-Unknown IDs return:
-
-```json
-{
-  "message": "No query results."
-}
+```bash
+curl \
+  -H "Authorization: Bearer broker-agent-valid-token-2026" \
+  "http://localhost:8000/api/agent/broker/vehicles?make=Tesla&is_featured=true&page=1&per_page=5"
 ```
 
-Example:
+Get a vehicle:
 
 ```bash
 curl \
   -H "Authorization: Bearer broker-agent-valid-token-2026" \
   "http://localhost:8000/api/agent/broker/vehicles/123?tax_band_reference=salary-sacrifice-band-one&maintenance_included=true"
+```
+
+Get prices only:
+
+```bash
+curl \
+  -H "Authorization: Bearer broker-agent-valid-token-2026" \
+  "http://localhost:8000/api/agent/broker/vehicles/126/prices?tax_band_reference=salary-sacrifice-band-two&maintenance_included=false"
+```
+
+Create a quote:
+
+```bash
+curl \
+  -X POST \
+  -H "Authorization: Bearer broker-agent-valid-token-2026" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "vehicle_specification_id": 127,
+    "term_in_months": 48,
+    "annual_mileage": 10000,
+    "tax_band_reference": "salary-sacrifice-band-one",
+    "maintenance_included": true,
+    "customer_reference": "CUST-ECHO"
+  }' \
+  "http://localhost:8000/api/agent/broker/quotes"
+```
+
+Reserve a vehicle:
+
+```bash
+curl \
+  -X POST \
+  -H "Authorization: Bearer broker-agent-valid-token-2026" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "customer_reference": "CUST-ZETA",
+    "reservation_note": "Urgent customer."
+  }' \
+  "http://localhost:8000/api/agent/broker/vehicles/126/reserve"
 ```
 
 ## Docs
