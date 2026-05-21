@@ -1,0 +1,176 @@
+{
+  "ok": true,
+  "requestId": "0ee7e2ed-d29f-405e-a636-7db827c5f138",
+  "data": {
+    "collections": [
+      {
+        "collectionUuid": "0bf68aa3-0bcb-445f-b082-3f7eeab1de81",
+        "collectionName": "Mock Customer Database API",
+        "operations": [
+          {
+            "key": "cars_endpoint_cars_get",
+            "title": "Cars Endpoint",
+            "description": "Cars Endpoint",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "carId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": null
+                    }
+                  ],
+                  "title": "Carid"
+                },
+                "make": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": null
+                    }
+                  ],
+                  "title": "Make"
+                },
+                "model": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": null
+                    }
+                  ],
+                  "title": "Model"
+                },
+                "year": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": null
+                    }
+                  ],
+                  "title": "Year"
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": null
+                    }
+                  ],
+                  "title": "Status"
+                }
+              }
+            }
+          },
+          {
+            "key": "orders_endpoint_orders_get",
+            "title": "Orders Endpoint",
+            "description": "Orders Endpoint",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "orderId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": null
+                    }
+                  ],
+                  "title": "Orderid"
+                },
+                "customerId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": null
+                    }
+                  ],
+                  "title": "Customerid"
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": null
+                    }
+                  ],
+                  "title": "Status"
+                }
+              }
+            }
+          },
+          {
+            "key": "customers_endpoint_customers_get",
+            "title": "Customers Endpoint",
+            "description": "Customers Endpoint",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "customerId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": null
+                    }
+                  ],
+                  "title": "Customerid"
+                },
+                "email": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": null
+                    }
+                  ],
+                  "title": "Email"
+                },
+                "phone": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": null
+                    }
+                  ],
+                  "title": "Phone"
+                },
+                "name": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": null
+                    }
+                  ],
+                  "title": "Name"
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

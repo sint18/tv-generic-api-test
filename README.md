@@ -1,56 +1,60 @@
-# Mock Customer Database API
+# Calas Agent API Mock
 
-Tiny FastAPI mock backend for testing customer, car, and order lookups against hardcoded data.
+Mock FastAPI implementation aligned to the provided Calas Agent API broker vehicle spec.
 
-## Public endpoints
+## Authorization
 
-- `GET /cars`
-- `GET /customers`
-- `GET /orders`
+Use a bearer token in the `Authorization` header.
 
-All endpoints return list-shaped JSON responses:
+Valid mock token:
+
+```text
+broker-agent-valid-token-2026
+```
+
+Disabled mock token for testing `403`:
+
+```text
+broker-agent-disabled-token-2026
+```
+
+## Public endpoint
+
+- `GET /api/agent/broker/vehicles/{id}`
+
+Query params:
+
+- `tax_band_reference` required, for example `salary-sacrifice-band-one`
+- `maintenance_included` optional, defaults to `true`
+
+Mock vehicle variants:
+
+- `123` details and colors retrieved
+- `124` details pending and colors pending
+- `125` details failed and colors retrieved
+
+Unknown IDs return:
 
 ```json
 {
-  "items": [],
-  "count": 0
+  "message": "No query results."
 }
 ```
 
-## Query behavior
+Example:
 
-### `/cars`
+```bash
+curl \
+  -H "Authorization: Bearer broker-agent-valid-token-2026" \
+  "http://localhost:8000/api/agent/broker/vehicles/123?tax_band_reference=salary-sacrifice-band-one&maintenance_included=true"
+```
 
-Supports optional query params:
+## Docs
 
-- `carId`
-- `make`
-- `model`
-- `year`
-- `status`
-
-### `/customers`
-
-Supports optional query params:
-
-- `customerId`
-- `email`
-- `phone`
-- `name`
-
-### `/orders`
-
-Supports optional query params:
-
-- `orderId`
-- `customerId`
-- `status`
-
-This covers:
-
-- listing all orders for a customer
-- checking a single order
-- checking order status
+- `/docs`
+- `/redoc`
+- `/openapi.json`
+- `/openapi.yaml`
 
 ## Run locally
 

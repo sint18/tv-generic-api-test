@@ -2,96 +2,118 @@ from __future__ import annotations
 
 import unittest
 
-from app.main import app, list_cars, list_customers, list_orders
+from fastapi import HTTPException
+
+from app.main import (
+    DISABLED_BROKER_TOKEN,
+    VALID_BROKER_TOKEN,
+    app,
+    authorize_broker_request,
+    get_broker_vehicle,
+)
+from app.mock_data import build_forbidden_response, build_not_found_response, build_unauthenticated_response
 
 
-class MockCustomerDatabaseApiTests(unittest.TestCase):
-    def test_only_plain_mock_routes_are_registered(self) -> None:
-        self.assertEqual([route.path for route in app.routes], ["/cars", "/customers", "/orders"])
+class BrokerVehicleApiTests(unittest.TestCase):
+    def test_routes_match_broker_vehicle_surface(self) -> None:
+        self.assertEqual(
+            [route.path for route in app.routes],
+            [
+                "/openapi.json",
+                "/docs",
+                "/docs/oauth2-redirect",
+                "/redoc",
+                "/openapi.yaml",
+                "/api/agent/broker/vehicles/{id}",
+            ],
+        )
 
-    def test_cars_returns_all_items_without_filters(self) -> None:
-        response = list_cars()
+    def test_authorization_accepts_expected_bearer_token(self) -> None:
+        class Creds:
+            scheme = "Bearer"
+            credentials = VALID_BROKER_TOKEN
 
-        self.assertEqual(response.count, 4)
-        self.assertEqual(len(response.items), 4)
+        self.assertIsNone(authorize_broker_request(Creds()))
 
-    def test_cars_filters_by_car_id(self) -> None:
-        response = list_cars(carId="CAR-1002")
+    def test_authorization_rejects_missing_or_invalid_token(self) -> None:
+        with self.assertRaises(HTTPException) as missing_context:
+            authorize_broker_request(None)
 
-        self.assertEqual(response.count, 1)
-        self.assertEqual(response.items[0].carId, "CAR-1002")
+        class BadCreds:
+            scheme = "Bearer"
+            credentials = "bad-token"
 
-    def test_cars_filters_by_make_and_status(self) -> None:
-        response = list_cars(make="Tesla", status="available")
+        with self.assertRaises(HTTPException) as invalid_context:
+            authorize_broker_request(BadCreds())
 
-        self.assertEqual(response.count, 1)
-        self.assertEqual(response.items[0].make, "Tesla")
-        self.assertEqual(response.items[0].status, "available")
+        self.assertEqual(missing_context.exception.status_code, 401)
+        self.assertEqual(missing_context.exception.detail, build_unauthenticated_response()["message"])
+        self.assertEqual(invalid_context.exception.status_code, 401)
 
-    def test_customers_returns_all_items_without_filters(self) -> None:
-        response = list_customers()
+    def test_authorization_rejects_disabled_broker_token(self) -> None:
+        class DisabledCreds:
+            scheme = "Bearer"
+            credentials = DISABLED_BROKER_TOKEN
 
-        self.assertEqual(response.count, 3)
-        self.assertEqual(len(response.items), 3)
+        with self.assertRaises(HTTPException) as context:
+            authorize_broker_request(DisabledCreds())
 
-    def test_customers_filters_by_customer_id(self) -> None:
-        response = list_customers(customerId="CUST-1002")
+        self.assertEqual(context.exception.status_code, 403)
+        self.assertEqual(context.exception.detail, build_forbidden_response()["message"])
 
-        self.assertEqual(response.count, 1)
-        self.assertEqual(response.items[0].customerId, "CUST-1002")
-        self.assertEqual(response.items[0].orderCount, 1)
+    def test_vehicle_123_returns_retrieved_details_and_colors(self) -> None:
+        response = get_broker_vehicle(123, "salary-sacrifice-band-one", True)
 
-    def test_customers_supports_email_and_phone_lookup(self) -> None:
-        by_email = list_customers(email="alex.morgan@example.com")
-        by_phone = list_customers(phone="+447700900223")
+        self.assertTrue(response["success"])
+        vehicle = response["data"]["vehicle"]
+        self.assertEqual(vehicle["vehicle_specification_id"], 123)
+        self.assertEqual(vehicle["details"]["status"], "retrieved")
+        self.assertEqual(vehicle["colors"]["status"], "retrieved")
+        self.assertEqual(vehicle["colors"]["colors"], ["Red", "Blue"])
 
-        self.assertEqual(by_email.count, 1)
-        self.assertEqual(by_email.items[0].customerId, "CUST-1003")
-        self.assertEqual(by_phone.count, 1)
-        self.assertEqual(by_phone.items[0].customerId, "CUST-1002")
+    def test_vehicle_124_returns_pending_variant(self) -> None:
+        response = get_broker_vehicle(124, "salary-sacrifice-band-one", True)
 
-    def test_orders_returns_all_items_without_filters(self) -> None:
-        response = list_orders()
+        vehicle = response["data"]["vehicle"]
+        self.assertEqual(vehicle["details"]["status"], "pending")
+        self.assertEqual(vehicle["colors"]["status"], "pending")
+        self.assertEqual(vehicle["colors"]["colors"], {})
 
-        self.assertEqual(response.count, 4)
-        self.assertEqual(len(response.items), 4)
+    def test_vehicle_125_returns_failed_details_variant(self) -> None:
+        response = get_broker_vehicle(125, "salary-sacrifice-band-one", True)
 
-    def test_orders_filters_by_order_id(self) -> None:
-        response = list_orders(orderId="ORD-2002")
+        vehicle = response["data"]["vehicle"]
+        self.assertEqual(vehicle["details"]["status"], "failed")
+        self.assertEqual(vehicle["colors"]["status"], "retrieved")
 
-        self.assertEqual(response.count, 1)
-        self.assertEqual(response.items[0].orderId, "ORD-2002")
-        self.assertEqual(response.items[0].status, "processing")
+    def test_maintenance_flag_changes_returned_maintenance_values(self) -> None:
+        with_maintenance = get_broker_vehicle(123, "salary-sacrifice-band-one", True)
+        without_maintenance = get_broker_vehicle(123, "salary-sacrifice-band-one", False)
 
-    def test_orders_returns_all_orders_for_customer(self) -> None:
-        response = list_orders(customerId="CUST-1001")
+        with_price = with_maintenance["data"]["vehicle"]["prices"][0]
+        without_price = without_maintenance["data"]["vehicle"]["prices"][0]
 
-        self.assertEqual(response.count, 2)
-        self.assertTrue(all(item.customerId == "CUST-1001" for item in response.items))
+        self.assertGreater(with_price["maintenance_monthly_price"], 0)
+        self.assertEqual(without_price["maintenance_monthly_price"], 0)
+        self.assertEqual(without_price["salary_sacrifice_calculations"]["monthly"]["maintenance"], 0)
 
-    def test_orders_filters_by_status(self) -> None:
-        response = list_orders(status="delivered")
+    def test_tax_band_reference_changes_salary_sacrifice_percentages(self) -> None:
+        band_one = get_broker_vehicle(123, "salary-sacrifice-band-one", True)
+        band_two = get_broker_vehicle(123, "salary-sacrifice-band-two", True)
 
-        self.assertEqual(response.count, 1)
-        self.assertEqual(response.items[0].orderId, "ORD-2003")
+        one = band_one["data"]["vehicle"]["prices"][0]["salary_sacrifice_calculations"]
+        two = band_two["data"]["vehicle"]["prices"][0]["salary_sacrifice_calculations"]
 
-    def test_orders_supports_combined_customer_and_status_filters(self) -> None:
-        response = list_orders(customerId="CUST-1001", status="shipped")
+        self.assertEqual(one["tax_saving_percentage"], 20)
+        self.assertEqual(two["tax_saving_percentage"], 40)
+        self.assertNotEqual(one["annual_saving_amount"], two["annual_saving_amount"])
 
-        self.assertEqual(response.count, 1)
-        self.assertEqual(response.items[0].orderId, "ORD-2001")
+    def test_unknown_vehicle_returns_404_shape(self) -> None:
+        with self.assertRaises(HTTPException) as context:
+            get_broker_vehicle(999, "salary-sacrifice-band-one", True)
 
-    def test_empty_results_return_zero_count(self) -> None:
-        cars_response = list_cars(make="Volvo")
-        customers_response = list_customers(customerId="CUST-9999")
-        orders_response = list_orders(customerId="CUST-9999")
-
-        self.assertEqual(cars_response.items, [])
-        self.assertEqual(cars_response.count, 0)
-        self.assertEqual(customers_response.items, [])
-        self.assertEqual(customers_response.count, 0)
-        self.assertEqual(orders_response.items, [])
-        self.assertEqual(orders_response.count, 0)
+        self.assertEqual(context.exception.status_code, 404)
+        self.assertEqual(context.exception.detail, build_not_found_response()["message"])
 
 
 if __name__ == "__main__":
